@@ -408,7 +408,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         return object : Field {
             override val view = container
-            override fun load(value: Any?) { edit.setText(value as String) }
+            override fun load(value: Any?) {
+                edit.setText(value as String)
+                edit.hint = if (settings.isUnreadable(setting)) "Can't read the saved key. Enter it again." else null
+            }
             override fun read() = edit.text.toString().let { if (setting.multiline) it.trim() else it.trim() }
         }
     }
@@ -427,9 +430,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun loadAll() {
         for ((setting, field) in fields) field.load(settings[setting])
+        val unreadable = fields.keys.filter { settings.isUnreadable(it) }
+        if (unreadable.isNotEmpty()) toast("Can't read the saved ${labels(unreadable)}. Enter it again, then tap Save.")
     }
 
-    @Suppress("UNCHECKED_CAST")
+    private fun labels(settings: List<Setting<*>>) = settings.joinToString(" and ") { it.label }
+
     private fun saveAll(): Boolean {
         val values = HashMap<Setting<*>, Any>()
         var firstBad: Setting<*>? = null
@@ -442,9 +448,12 @@ class SettingsActivity : AppCompatActivity() {
             fields[firstBad]?.view?.requestFocus()
             return false
         }
-        val editor = settings.prefs.edit()
-        for ((setting, value) in values) (setting as Setting<Any>).write(editor, value)
-        editor.apply()
+        val failed = settings.save(values)
+        if (failed.isNotEmpty()) {
+            toast("Couldn't encrypt the ${labels(failed)}, so it wasn't saved. Other settings were. Tap Save to try again.")
+            fields[failed.first()]?.view?.requestFocus()
+            return false
+        }
         toast("Settings saved")
         return true
     }

@@ -100,8 +100,41 @@ All of these can be switched off and tuned in **Settings**: the ⚙ button on sc
 - **Debug panel**: show/hide, position (6 choices), text size, and a sensor line (ToF/US mm,
   tracking state, head angles, chat state). The ⚙ button can be hidden or moved too.
 
-Settings are stored in the app's private SharedPreferences. The API keys are stored there in plain text, so
-anyone with adb access to the robot can read them.
+### How API keys are stored
+
+Settings are kept in the app's private SharedPreferences. The API keys in that file are encrypted (AES-256-GCM) with
+keys held by Android Keystore, so reading or copying the file doesn't reveal them.
+
+```
+Settings screen ──► encrypt ──► buddyxbox_settings.xml   (only scrambled text)
+                       ▲
+             Android Keystore key                        (can't be exported)
+                       ▼
+AI request     ◄── decrypt ◄── buddyxbox_settings.xml
+```
+
+- **Updating from v4.4 or earlier**: keys saved in plain text are encrypted the first time the new version starts, and
+  the plain copies are then removed. If that fails, the key stays as it was, still works, and the app tries again
+  at the next start.
+- **If a saved key can't be decrypted**: the app keeps running, and Settings asks you to enter the key again. Until you
+  do, AI requests with that provider fail with a message saying so. Leaving the box blank keeps the unreadable
+  copy. To clear it, enter any text, save, then blank it and save again.
+- **Adding a key setting in code** (for example for Claude): declare it as `TextSetting(..., secret = true)` and add it
+  to `Settings.ALL`. Encryption is automatic. A unit test fails if a setting named like a key isn't marked secret.
+
+What this does **not** protect against:
+
+- **adb access to a debug build.** The steps below install a debug build, where `adb shell run-as com.bfr.buddyxbox`
+  can run code as the app, and that code can ask Keystore to decrypt. The same goes for a rooted robot. Encryption
+  stops someone reading the file, not someone controlling the app. Turn adb off when you don't need it.
+- **Someone at the screen.** The *Show* box in Settings displays the key.
+- **TeamChatBuddy's own file.** `/sdcard/TeamChatBuddy/TeamChatBuddy.properties` still holds its key in plain text on
+  shared storage. This app only reads that file.
+- **The network.** A LiteLLM address starting with `http://` sends its key unencrypted.
+- **Old copies.** Keys saved by v4.4 or earlier were readable, and traces may remain in flash storage. If someone else
+  may have had adb access, make a new key with your provider and delete the old one.
+
+Uninstalling the app or clearing its data deletes the saved keys. `adb install -r` keeps them.
 
 ## Setup
 

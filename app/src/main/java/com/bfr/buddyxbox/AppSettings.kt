@@ -40,12 +40,19 @@ class FloatSetting(
     override fun write(editor: SharedPreferences.Editor, value: Float) { editor.putFloat(key, value.coerceIn(min, max)) }
 }
 
+/** Mark API keys and passwords [secret]: [AppSettings] then encrypts them through [SecretStore]. */
 class TextSetting(
     key: String, label: String, section: String, default: String,
     val multiline: Boolean = false, val secret: Boolean = false, help: String = "",
 ) : Setting<String>(key, label, section, default, help) {
-    override fun read(prefs: SharedPreferences) = prefs.getString(key, default) ?: default
-    override fun write(editor: SharedPreferences.Editor, value: String) { editor.putString(key, value) }
+    override fun read(prefs: SharedPreferences): String {
+        check(!secret) { "$key is secret; use AppSettings" }
+        return prefs.getString(key, default) ?: default
+    }
+    override fun write(editor: SharedPreferences.Editor, value: String) {
+        check(!secret) { "$key is secret; use AppSettings" }
+        editor.putString(key, value)
+    }
 }
 
 /** A drop-down. Stored as the option id; [options] maps id → label shown in the GUI. */
@@ -341,13 +348,26 @@ val POSITIONS = listOf(
     "bottom_start" to "Bottom left", "bottom_center" to "Bottom center", "bottom_end" to "Bottom right",
 )
 
-/** Typed access to the settings, backed by SharedPreferences. */
-class AppSettings(context: Context) {
-    val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+/** Typed access to the settings, backed by SharedPreferences. Secret ones are encrypted by [SecretStore]. */
+class AppSettings(private val prefs: SharedPreferences, keys: SecretKeys) {
+    constructor(context: Context) :
+        this(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), KeystoreSecretKeys)
 
-    init { migrate() }
+    private val secrets = SecretStore(prefs, keys)
 
-    operator fun <T> get(setting: Setting<T>): T = setting.read(prefs)
+    init {
+        migrate()
+        secrets.migrate(Settings.ALL.filter { isSecret(it) }.map { it.key })
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    operator fun <T> get(setting: Setting<T>): T =
+        if (isSecret(setting)) secrets.read(setting.key) as T else setting.read(prefs)
+
+    /** True when a secret is saved but can't be decrypted. It reads as blank until it's entered again. */
+    fun isUnreadable(setting: Setting<*>): Boolean = isSecret(setting) && secrets.isUnreadable(setting.key)
+
+    private fun isSecret(setting: Setting<*>) = setting is TextSetting && setting.secret
 
     /** Text setting with {name} replaced by the robot name. */
     fun text(setting: TextSetting): String = fill(get(setting))
@@ -361,10 +381,22 @@ class AppSettings(context: Context) {
         editor.putInt(SCHEMA_KEY, SCHEMA).apply()
     }
 
-    fun <T> set(setting: Setting<T>, value: T) {
+    fun <T : Any> set(setting: Setting<T>, value: T) { save(mapOf(setting to value)) }
+
+    /**
+     * Stores all [values] at once.
+     * @return secrets that couldn't be encrypted and so were not saved; everything else is
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun save(values: Map<out Setting<*>, Any>): List<Setting<*>> {
         val editor = prefs.edit()
-        setting.write(editor, value)
+        val failed = ArrayList<Setting<*>>()
+        for ((setting, value) in values) {
+            if (!isSecret(setting)) (setting as Setting<Any>).write(editor, value)
+            else if (!secrets.write(editor, setting.key, value as String)) failed.add(setting)
+        }
         editor.apply()
+        return failed
     }
 
     fun resetAll() { prefs.edit().clear().putInt(SCHEMA_KEY, SCHEMA).apply() }
