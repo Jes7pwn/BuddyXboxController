@@ -21,6 +21,18 @@ data class LlmConfig(
     val timeoutMs: Int,
     val providerLabel: String,
 ) {
+    /** Leaves the key out, so logging a config can't leak it. */
+    override fun toString() = "LlmConfig($providerLabel, $model, $url)"
+
+    /** [text] without the key. Servers and the HTTP stack may quote it in errors, which get logged. */
+    fun redact(text: String): String = if (apiKey.isBlank()) text else text.replace(apiKey, "[key]")
+
+    /** Rejects a key that can't go in a header; Android's HTTP stack would throw an error quoting all of it. */
+    fun checkKey() {
+        if (apiKey.any { it !in '!'..'~' })
+            throw IOException("The API key contains a space or unusual character — enter it again in Settings")
+    }
+
     companion object {
         /** @throws IOException when the provider can't be configured (missing key/file). */
         fun from(settings: AppSettings): LlmConfig {
@@ -31,7 +43,7 @@ data class LlmConfig(
             val prompt = settings.text(Settings.SYSTEM_PROMPT)
             return when (settings[Settings.AI_PROVIDER]) {
                 "litellm" -> LlmConfig(
-                    joinUrl(settings[Settings.LITELLM_URL], path), settings[Settings.LITELLM_KEY].trim(),
+                    joinUrl(settings[Settings.LITELLM_URL], path), savedKey(settings, Settings.LITELLM_KEY),
                     settings[Settings.LITELLM_MODEL].trim(), temperature, maxTokens, prompt, timeout, "LiteLLM",
                 )
                 "teamchatbuddy" -> {
@@ -46,12 +58,18 @@ data class LlmConfig(
                     )
                 }
                 else -> {
-                    val key = settings[Settings.OPENAI_KEY].trim()
+                    val key = savedKey(settings, Settings.OPENAI_KEY)
                     if (key.isBlank()) throw IOException("No OpenAI API key — set it in Settings")
                     LlmConfig(joinUrl(OPENAI_BASE, path), key, settings[Settings.OPENAI_MODEL].trim(),
                         temperature, maxTokens, prompt, timeout, "OpenAI")
                 }
             }
+        }
+
+        private fun savedKey(settings: AppSettings, setting: TextSetting): String {
+            if (settings.isUnreadable(setting))
+                throw IOException("Can't read the saved ${setting.label} — enter it again in Settings")
+            return settings[setting].trim()
         }
 
         const val OPENAI_BASE = "https://api.openai.com"
@@ -167,6 +185,7 @@ object LlmClient {
     private fun message(role: String, content: String) = JSONObject().put("role", role).put("content", content)
 
     private fun post(config: LlmConfig, body: JSONObject): String {
+        config.checkKey()
         val connection = URL(config.url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -180,7 +199,7 @@ object LlmClient {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw HttpError(code, text)
+            if (code !in 200..299) throw HttpError(code, config.redact(text))
             return text
         } finally {
             connection.disconnect()
