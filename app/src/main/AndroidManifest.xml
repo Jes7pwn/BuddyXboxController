@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- BlueFrog SDK permissions for the subsystems this app drives -->
+    <uses-permission android:name="com.bfr.buddy.resource.SPEECH" />
+    <uses-permission android:name="com.bfr.buddy.resource.HEAD" />
+    <uses-permission android:name="com.bfr.buddy.resource.WHEELS" />
+    <uses-permission android:name="com.bfr.buddy.resource.LEDS" />
+    <uses-permission android:name="com.bfr.buddy.resource.FACE" />
+    <uses-permission android:name="com.bfr.buddy.resource.GUI" />
+    <uses-permission android:name="com.bfr.buddy.resource.LISTEN" />
+    <uses-permission android:name="com.bfr.buddy.resource.VISION" />
+    <!-- Required by BuddyOS for enableSensorModule (touch, ToF, ultrasonic, cliff) -->
+    <uses-permission android:name="com.bfr.buddy.resource.SENSOR_MODULE" />
+
+    <!-- AI chat (OpenAI / LiteLLM) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Read TeamChatBuddy's config at /sdcard/TeamChatBuddy/TeamChatBuddy.properties -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- Microphone panel: Android mic level test -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Settings → Add files copies into the knowledge folder (/sdcard/Knowi) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Launch TeamChatBuddy from a mouth tap (Android 11+ package visibility) -->
+    <queries>
+        <package android:name="com.robotique.aevaweb.teamchatbuddy" />
+    </queries>
+
+    <!-- Gamepad input; not required so the app still installs on devices without one -->
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:name=".MainApplication"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/BuddyTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Settings"
+            android:screenOrientation="landscape"
+            android:theme="@style/SettingsTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+    </application>
+
+</manifest>

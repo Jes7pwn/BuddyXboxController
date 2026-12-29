@@ -1,0 +1,26 @@
+# ── Credentials (CRITICAL — never expose these) ────────────────────────────
+credentials.gradle
+local.properties
+
+# ── Build outputs ───────────────────────────────────────────────────────────
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+
+# ── App build ───────────────────────────────────────────────────────────────
+app/build/
+app/.classpath
+app/.project
+app/.settings/
+
+# ── VS Code ─────────────────────────────────────────────────────────────────
+# Keep .vscode/tasks.json (shared config), ignore personal settings
+.vscode/settings.json
+.vscode/launch.json

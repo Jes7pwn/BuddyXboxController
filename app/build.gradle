@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.bfr.buddyxbox'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.bfr.buddyxbox"
+        minSdk 28
+        targetSdk 30
+        versionCode 8
+        versionName "4.4"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        // Buddy runs a fixed Android build; targetSdk 30 matches the BlueFrog examples.
+        disable 'ExpiredTargetSdkVersion', 'OldTargetApi'
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.3.1'
+
+    // BlueFrog Buddy SDK
+    implementation 'com.bluefrogrobotics.buddy:BuddySDK:2.4+'
+
+    testImplementation 'junit:junit:4.13.2'
+}

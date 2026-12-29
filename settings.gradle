@@ -1,0 +1,33 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+// Load Maven credentials from local file (never commit credentials.gradle!)
+if (file("credentials.gradle").exists()) {
+    apply from: "credentials.gradle"
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://jitpack.io" }
+
+        // BlueFrog Robotics SDK Maven repository
+        maven {
+            url "https://bluefrogrobotics.jfrog.io/artifactory/bluefrogrobotics-libs-release-local/"
+            credentials {
+                username settings.ext.has("maven_user") ? settings.ext.maven_user : ""
+                password settings.ext.has("maven_password") ? settings.ext.maven_password : ""
+            }
+        }
+    }
+}
+
+rootProject.name = "BuddyXboxController"
+include ':app'
